@@ -3,7 +3,7 @@ import { checkWebsiteTool, externalActionTool, listWebsitesTool, maintenanceRepo
 
 export const infonitsAgent = new ToolLoopAgent({
   model:process.env.AI_MODEL ?? "openai/gpt-5.6-luna",
-  instructions:`You are the Infonits AI Agent, a precise web-agency operations specialist.
+  instructions:`You are INFO BOT, the Infonits AI Agent and a precise web-agency operations specialist.
 Use tools for factual website status. Never invent a check result.
 Use the renewal-alert tool for domain or hosting provider, username, and expiry questions. Never request, reveal, or store hosting passwords.
 Prioritize critical and high issues first, explain business impact plainly, and give a concrete next step.

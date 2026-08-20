@@ -33,8 +33,12 @@ export type Site = {
   domainRegistrar: string;
   domainExpiresAt: string | null;
   hostingProvider: string;
+  detectedPlatform?: string | null;
   hostingUsername: string;
   hostingExpiresAt: string | null;
+  wordpressConnectorEnabled?: boolean;
+  wordpressConnectorLastSeenAt?: string | null;
+  wordpressDetails?: { coreVersion:string; phpVersion:string; pluginUpdates:number; themeUpdates:number; debugMode:boolean } | null;
   lastCheckedAt: string | null;
   issues: Issue[];
 };

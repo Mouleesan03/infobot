@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+process.env.ADMIN_EMAIL = "ceo@infonits.test";
+process.env.MONITORING_CRON_SECRET = "test-monitoring-secret";
+
 const workerUrl = new URL("../dist/server/index.js", import.meta.url);
 workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
 const { default: worker } = await import(workerUrl.href);
 
 function request(path, init) {
-  return worker.fetch(new Request(`http://localhost${path}`, init), {
+  const headers=new Headers(init?.headers);
+  headers.set("oai-authenticated-user-email",process.env.ADMIN_EMAIL);
+  headers.set("oai-authenticated-user-id","ceo-test");
+  return worker.fetch(new Request(`http://localhost${path}`, {...init,headers}), {
     ASSETS: { fetch: async () => new Response("Not found", { status:404 }) },
   }, { waitUntil() {}, passThroughOnException() {} });
 }
@@ -20,7 +26,7 @@ test("server-renders the Infonits operations dashboard", async () => {
   assert.match(html, /Infonits website operations workspace/);
   assert.match(html, /Website health/);
   assert.match(html, /Renewals due/);
-  assert.match(html, /Infonits Agent/);
+  assert.match(html, /INFO BOT/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
 });
 
@@ -34,6 +40,11 @@ test("returns seeded websites in credential-free demo mode", async () => {
   assert.equal(data.sites[1].hostingProvider, "Hostinger");
   assert.equal(data.sites[1].hostingUsername, "ceylontrails");
   assert.match(data.sites[1].domainExpiresAt, /^2026-09-03/);
+});
+
+test("rejects API access from anyone except the configured CEO", async () => {
+  const response=await worker.fetch(new Request("http://localhost/api/sites"),{ASSETS:{fetch:async()=>new Response("Not found",{status:404})}},{waitUntil(){},passThroughOnException(){}});
+  assert.equal(response.status,403);
 });
 
 test("stores domain and hosting renewal details for a new website", async () => {
@@ -68,4 +79,20 @@ test("streams a deterministic maintenance report without AI credentials", async 
   assert.match(body, /Priority report ready/);
   assert.match(body, /Nova Retail/);
   assert.match(body, /\[DONE\]/);
+});
+
+test("answers domain and hosting renewal questions in demo mode", async () => {
+  const response=await request("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:[{id:"user-renewal",role:"user",parts:[{type:"text",text:"Which domains and hosting plans expire soon?"}]}]})});
+  assert.equal(response.status,200);
+  const body=await response.text();
+  assert.match(body,/Nova Retail hosting expires in 3 days/);
+  assert.match(body,/Ceylon Trails domain expires in 14 days/);
+});
+
+test("runs the protected scheduled monitoring endpoint",async()=>{
+  const response=await request("/api/monitor/scheduled",{headers:{authorization:"Bearer test-monitoring-secret"}});
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.sitesChecked,4);
+  assert.equal(data.renewalAlerts,5);
 });
