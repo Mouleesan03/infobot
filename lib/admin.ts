@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { createSupabaseAuthClient } from "./supabase-auth";
 
 export type AdminIdentity = { id:string; email:string; name:string };
 
@@ -28,11 +29,19 @@ function identityFromHeaders(source:Headers):AdminIdentity|null {
 }
 
 export async function getCurrentAdmin() {
-  return identityFromHeaders(await headers());
+  const headerIdentity=identityFromHeaders(await headers());
+  if(headerIdentity)return headerIdentity;
+  const supabase=await createSupabaseAuthClient();
+  if(!supabase)return null;
+  const { data:{ user } }=await supabase.auth.getUser();
+  const email=user?.email?.trim().toLowerCase();
+  const allowed=configuredEmail();
+  if(!user||!email||!allowed||email!==allowed)return null;
+  return { id:user.id,email,name:process.env.ADMIN_NAME ?? user.user_metadata?.full_name ?? "Infonits CEO" };
 }
 
-export function requireAdminRequest(request:Request) {
-  const admin=identityFromHeaders(request.headers);
+export async function requireAdminRequest(request:Request) {
+  const admin=identityFromHeaders(request.headers) ?? await getCurrentAdmin();
   return admin ? { admin, response:null } : { admin:null, response:Response.json({ error:"Only the configured Infonits CEO administrator may use this service." },{ status:403 }) };
 }
 

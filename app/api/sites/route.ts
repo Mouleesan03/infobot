@@ -11,12 +11,12 @@ const createSiteSchema = z.object({
 });
 
 export async function GET(request:Request) {
-  const access=requireAdminRequest(request); if(access.response)return access.response;
+  const access=await requireAdminRequest(request); if(access.response)return access.response;
   try{return Response.json({mode:dataMode(),sites:await listOperationalSites()})}catch{return Response.json({error:"Unable to load websites."},{status:500})}
 }
 
 export async function POST(request:Request) {
-  const access=requireAdminRequest(request); if(access.response)return access.response;
+  const access=await requireAdminRequest(request); if(access.response)return access.response;
   const parsed = createSiteSchema.safeParse(await request.json());
   if (!parsed.success) return Response.json({ error:parsed.error.issues[0]?.message ?? "Invalid website." },{ status:400 });
   try{return Response.json({mode:dataMode(),site:await createOperationalSite(parsed.data)},{status:201})}catch{return Response.json({error:"Unable to save website."},{status:500})}

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.73",
+    "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.112.3",
     "ai": "^7.0.70",
     "drizzle-orm": "0.45.2",

@@ -6,7 +6,7 @@ import { dataMode, getOperationalSites, recordWebsiteCheck } from "../../../lib/
 const inputSchema = z.object({ siteIds:z.array(z.string()).min(1).max(25) });
 
 export async function POST(request:Request) {
-  const access=requireAdminRequest(request); if(access.response)return access.response;
+  const access=await requireAdminRequest(request); if(access.response)return access.response;
   const parsed = inputSchema.safeParse(await request.json());
   if (!parsed.success) return Response.json({ error:"Choose between 1 and 25 registered websites." },{ status:400 });
   try {

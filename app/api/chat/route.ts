@@ -15,7 +15,7 @@ function demoReply(messages: UIMessage[]) {
 }
 
 export async function POST(request: Request) {
-  const access=requireAdminRequest(request); if(access.response)return access.response;
+  const access=await requireAdminRequest(request); if(access.response)return access.response;
   const { messages }: { messages:UIMessage[] } = await request.json();
   if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN) {
     return createAgentUIStreamResponse({ agent:infonitsAgent, uiMessages:messages, timeout:{ totalMs:40_000 } });
