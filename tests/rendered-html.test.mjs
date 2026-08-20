@@ -72,6 +72,22 @@ test("runs bounded checks only for registered sites", async () => {
   assert.equal(rejected.status, 400);
 });
 
+test("requires explicit client-name confirmation before deletion",async()=>{
+  const rejected=await request("/api/clients/client-infonits",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({confirmation:"wrong",deleteSites:true})});
+  assert.equal(rejected.status,400);
+  const accepted=await request("/api/clients/client-infonits",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({confirmation:"Infonits",deleteSites:true})});
+  assert.equal(accepted.status,200);
+  const data=await accepted.json();
+  assert.deepEqual(data.deleted.siteIds,["site-infonits"]);
+});
+
+test("enables the signed WordPress connector for a registered site",async()=>{
+  const response=await request("/api/sites/site-infonits/connector",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({enabled:true})});
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.site.wordpressConnectorEnabled,true);
+});
+
 test("streams a deterministic maintenance report without AI credentials", async () => {
   const response = await request("/api/chat", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ messages:[{ id:"user-1",role:"user",parts:[{type:"text",text:"Generate an urgent report"}] }] }) });
   assert.equal(response.status, 200);

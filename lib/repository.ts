@@ -63,6 +63,27 @@ export async function listOperationalActivity():Promise<ActivityEntry[]> {
   return data.map((row)=>({ id:String(row.id), kind:(row.kind==="approval"||row.kind==="report"||row.kind==="site"?row.kind:"check") as ActivityEntry["kind"], title:String(row.title), detail:String(row.detail), createdAt:String(row.created_at) }));
 }
 
+export async function setWordPressConnector(siteId:string,enabled:boolean):Promise<Site> {
+  const supabase=getSupabaseAdmin();
+  if(!supabase){const site=demoSites.find((item)=>item.id===siteId);if(!site)throw new Error("Website not found.");return {...site,wordpressConnectorEnabled:enabled}}
+  const {data,error}=await supabase.from("sites").update({wordpress_site:true,wordpress_connector_enabled:enabled,updated_at:new Date().toISOString()}).eq("id",siteId).eq("organization_id",organizationId()).select("id").single();
+  if(error||!data)throw new Error("Unable to update the WordPress connector.");
+  await supabase.from("activity_log").insert({organization_id:organizationId(),kind:"site",title:enabled?"WordPress connector enabled":"WordPress connector disabled",detail:`Connector monitoring was ${enabled?"enabled":"disabled"} for website ${siteId}.`,metadata:{site_id:siteId}});
+  const site=(await listOperationalSites()).find((item)=>item.id===siteId);if(!site)throw new Error("Website not found after update.");return site;
+}
+
+export async function deleteOperationalClient(clientId:string,confirmation:string,deleteSites:boolean) {
+  const supabase=getSupabaseAdmin();
+  if(!supabase){const client=demoClients.find((item)=>item.id===clientId);if(!client)throw new Error("Client not found.");if(!deleteSites||confirmation!==client.name)throw new Error("Client name confirmation did not match.");return {id:client.id,name:client.name,siteIds:demoSites.filter((site)=>site.clientId===client.id).map((site)=>site.id)}}
+  const {data:client,error}=await supabase.from("clients").select("id,name").eq("id",clientId).eq("organization_id",organizationId()).single();
+  if(error||!client)throw new Error("Client not found.");
+  if(!deleteSites||confirmation.trim()!==client.name)throw new Error("Client name confirmation did not match.");
+  const sites=await supabase.from("sites").select("id").eq("client_id",clientId).eq("organization_id",organizationId());if(sites.error)throw new Error("Unable to review linked websites.");
+  const removed=await supabase.from("clients").delete().eq("id",clientId).eq("organization_id",organizationId());if(removed.error)throw new Error("Unable to delete client.");
+  await supabase.from("activity_log").insert({organization_id:organizationId(),kind:"site",title:"Client deleted",detail:`${client.name} and ${sites.data.length} linked website${sites.data.length===1?"":"s"} were deleted.`,metadata:{client_id:clientId,deleted_site_ids:sites.data.map((site)=>site.id)}});
+  return {id:String(client.id),name:String(client.name),siteIds:sites.data.map((site)=>String(site.id))};
+}
+
 export type CreateSiteInput={clientId:string;clientName:string;name:string;url:string;domainRegistrar:string;domainExpiresAt:string;hostingProvider:string;hostingUsername:string;hostingExpiresAt:string};
 
 export async function createOperationalSite(input:CreateSiteInput):Promise<Site> {

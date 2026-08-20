@@ -1,6 +1,8 @@
 alter table public.issues drop constraint if exists issues_category_check;
 alter table public.issues add constraint issues_category_check check (category in ('uptime','ssl','performance','http','wordpress','domain','hosting'));
 
+drop view if exists public.sites_with_latest_check;
+
 alter table public.sites
   add column if not exists domain_auto_renew boolean not null default false,
   add column if not exists hosting_auto_renew boolean not null default false,
@@ -8,6 +10,17 @@ alter table public.sites
   add column if not exists detected_platform text,
   add column if not exists wordpress_connector_enabled boolean not null default false,
   add column if not exists wordpress_connector_last_seen_at timestamptz;
+
+create view public.sites_with_latest_check as
+select s.*, c.name as client_name, lc.http_status, lc.response_time_ms,
+  lc.performance_score, lc.ssl_valid, lc.ssl_expires_at,
+  lc.wordpress_rest_available, lc.checked_at as last_checked_at
+from public.sites s
+join public.clients c on c.id=s.client_id
+left join lateral (
+  select * from public.website_checks wc
+  where wc.site_id=s.id order by wc.checked_at desc limit 1
+) lc on true;
 
 create table if not exists public.renewal_alerts (
   id uuid primary key default gen_random_uuid(),
