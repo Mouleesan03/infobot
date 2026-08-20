@@ -81,6 +81,15 @@ test("requires explicit client-name confirmation before deletion",async()=>{
   assert.deepEqual(data.deleted.siteIds,["site-infonits"]);
 });
 
+test("creates a client before websites are added",async()=>{
+  const response=await request("/api/clients",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"New Client",contactName:"Tamil Admin",contactEmail:"admin@example.com"})});
+  assert.equal(response.status,201);
+  const data=await response.json();
+  assert.equal(data.client.name,"New Client");
+  assert.equal(data.client.contactEmail,"admin@example.com");
+  assert.equal(data.client.activeSites,0);
+});
+
 test("enables the signed WordPress connector for a registered site",async()=>{
   const response=await request("/api/sites/site-infonits/connector",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({enabled:true})});
   assert.equal(response.status,200);

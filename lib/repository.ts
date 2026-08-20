@@ -55,6 +55,17 @@ export async function listOperationalClients():Promise<Client[]> {
   return data.map((row)=>({ id:String(row.id), name:String(row.name), contactName:String(row.contact_name??""), contactEmail:String(row.contact_email??""), activeSites:sites.filter((site)=>site.clientId===String(row.id)).length }));
 }
 
+export type CreateClientInput={name:string;contactName:string;contactEmail:string};
+
+export async function createOperationalClient(input:CreateClientInput):Promise<Client> {
+  const supabase=getSupabaseAdmin();
+  if(!supabase)return {id:crypto.randomUUID(),name:input.name,contactName:input.contactName,contactEmail:input.contactEmail,activeSites:0};
+  const {data,error}=await supabase.from("clients").insert({organization_id:organizationId(),name:input.name,contact_name:input.contactName,contact_email:input.contactEmail}).select("id,name,contact_name,contact_email").single();
+  if(error||!data)throw new Error("Unable to save client.");
+  await supabase.from("activity_log").insert({organization_id:organizationId(),kind:"site",title:"Client added",detail:`${input.name} was added to the client portfolio.`,metadata:{client_id:data.id}});
+  return {id:String(data.id),name:String(data.name),contactName:String(data.contact_name??""),contactEmail:String(data.contact_email??""),activeSites:0};
+}
+
 export async function listOperationalActivity():Promise<ActivityEntry[]> {
   const supabase=getSupabaseAdmin();
   if (!supabase) return demoActivity;
